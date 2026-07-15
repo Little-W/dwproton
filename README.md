@@ -53,6 +53,18 @@ make -j$(nproc) redist
 ```
 You can also add your own Wine patches by adding them to the `patches/wine` folder.
 
+
+Why another Proton fork?
+------------
+
+`dwproton` exists mainly so we can test and ship our game fixes quickly, and so [I](https://dawn.wine/NelloKudo) have one place to merge fixes coming in from everyone in the Dawn Winery community.
+
+That said, our real goal isn't "yet another fork" for its own sake, it's getting games to run *everywhere*. That's why most of the games we target already work fine on upstream Wine, or get shipped to other Protons once we've confirmed the fixes don't regress anything else (see **proton-cachyos** and **proton-em**, both of which we work closely with and contribute to).
+
+Ideally, all of this work gets upstreamed. But upstreaming takes a lot more testing and polish than a quick fix does, and since everything we do is open-source, that path is always open.
+
+At its core, `dwproton` is about making Linux gaming work well while staying on good terms with game developers, so the whole ecosystem benefits. For that reason, we **don't support and don't recommend external tools** that break a game's ToS.
+
 Introduction
 ------------
 
