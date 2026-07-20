@@ -1,0 +1,21 @@
+From f38bdc59983a4104deb04e67d4c06c60c023ddba Mon Sep 17 00:00:00 2001
+From: dotnotation <dot.notation@outlook.com>
+Date: Mon, 20 Jul 2026 00:46:43 -0400
+Subject: [PATCH 1/2] protonfixes: Add Arknights: Endfield to umu-database.
+
+---
+ umu-database.csv | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/umu-database.csv b/umu-database.csv
+index 16e0fd0..e5642b3 100644
+--- a/umu-database.csv
++++ b/umu-database.csv
+@@ -1189,3 +1189,4 @@ Oddworld: Stranger's Wrath HD,gog,1207658950,umu-15750,,,Strangers Wrath HD/Laun
+ DEATH STRANDING 2: ON THE BEACH,egs,0099fdb24c5442b09486de5feb33aa8d,umu-3280350,,,
+ Akiba's Trip: Undead & Undressed,gog,2053169534,umu-333980,,,
+ MONGIL: STAR DIVE,egs,5d5ddd31bdd044649b2e254e048b9259,umu-5d5ddd31bdd044649b2e254e048b9259,,,
++Arknights: Endfield,none,none,umu-endfield,,Standalone PC installer,
+-- 
+2.55.0
+
