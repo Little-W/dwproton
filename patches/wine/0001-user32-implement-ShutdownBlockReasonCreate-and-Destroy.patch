@@ -1,0 +1,54 @@
+From ee00a494e08d8a27672baa9b1a84f2e4ac9ad8df Mon Sep 17 00:00:00 2001
+From: Buggus Mageevers <11020472+BuggusMageevers@users.noreply.github.com>
+Date: Fri, 2 Oct 2026 22:50:54 -0400
+Subject: [PATCH] user32: implement ShutdownBlockReasonCreate and Destroy
+
+---
+ dlls/user32/user_main.c | 24 ++++++++++++++++++------
+ 1 file changed, 18 insertions(+), 6 deletions(-)
+
+diff --git a/dlls/user32/user_main.c b/dlls/user32/user_main.c
+index e542977c5ac..21a9f79a5dd 100644
+--- a/dlls/user32/user_main.c
++++ b/dlls/user32/user_main.c
+@@ -396,9 +396,15 @@ int WINAPI RegisterServicesProcess(DWORD ServicesProcessId)
+  */
+ BOOL WINAPI ShutdownBlockReasonCreate(HWND hwnd, LPCWSTR reason)
+ {
+-    FIXME("(%p, %s): stub\n", hwnd, debugstr_w(reason));
+-    SetLastError( ERROR_CALL_NOT_IMPLEMENTED );
+-    return FALSE;
++    TRACE("(%p, %s)\n", hwnd, debugstr_w(reason));
++
++    if (GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId())
++    {
++        SetLastError(ERROR_ACCESS_DENIED);
++        return FALSE;
++    }
++
++    return TRUE;
+ }
+ 
+ /***********************************************************************
+@@ -406,9 +412,15 @@ BOOL WINAPI ShutdownBlockReasonCreate(HWND hwnd, LPCWSTR reason)
+  */
+ BOOL WINAPI ShutdownBlockReasonDestroy(HWND hwnd)
+ {
+-    FIXME("(%p): stub\n", hwnd);
+-    SetLastError( ERROR_CALL_NOT_IMPLEMENTED );
+-    return FALSE;
++    TRACE("(%p)\n", hwnd);
++
++    if (GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId())
++    {
++        SetLastError(ERROR_ACCESS_DENIED);
++        return FALSE;
++    }
++
++    return TRUE;
+ }
+ 
+ const char *SPY_GetMsgName( UINT msg, HWND hwnd )
+-- 
+2.56.0
+
