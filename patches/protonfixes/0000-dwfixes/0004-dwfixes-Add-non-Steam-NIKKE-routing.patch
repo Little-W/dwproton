@@ -1,0 +1,124 @@
+From 9674b628a9971ad5fda63d9c2fe26e39631f48b4 Mon Sep 17 00:00:00 2001
+From: Buggus Mageevers <11020472+BuggusMageevers@users.noreply.github.com>
+Date: Sat, 3 Oct 2026 12:33:17 -0400
+Subject: [PATCH] dwfixes: add non-Steam NIKKE routing
+
+---
+ dwfixes.py                     | 16 ++++++++++++++++
+ fix.py                         | 19 ++++++++++++-------
+ gamefixes-nonsteam/__init__.py |  0
+ gamefixes-nonsteam/nikke.py    | 13 +++++++++++++
+ 4 files changed, 41 insertions(+), 7 deletions(-)
+ create mode 100644 gamefixes-nonsteam/__init__.py
+ create mode 100644 gamefixes-nonsteam/nikke.py
+
+diff --git a/dwfixes.py b/dwfixes.py
+index b59ad54..b74b553 100644
+--- a/dwfixes.py
++++ b/dwfixes.py
+@@ -8,6 +8,12 @@ def _is_hoyo_launcher(exe_path: str) -> bool:
+ def _is_gryphlink_launcher(exe_path: str) -> bool:
+     return "GRYPHLINK" in exe_path.split(os.sep)
+ 
++def _is_launched_by_steam(env: dict) -> bool:
++    return (
++        env.get("SteamClientLaunch") == "1"
++        and env.get("SteamEnv") == "1"
++    )
++
+ UMU_IDS = {
+     "GenshinImpact.exe":   "umu-genshin",
+     "ZenlessZoneZero.exe": "umu-zenlesszonezero",
+@@ -16,6 +22,10 @@ UMU_IDS = {
+     "Endfield.exe":        "umu-endfield",
+ }
+ 
++NON_STEAM_GAME_IDS = {
++    "nikke_launcher.exe": "nikke",
++}
++
+ # - don't force protonfixes using UMU_USE_STEAM when user is running on Steam
+ # - don't apply NIKKE protonfix on Steam, stripping SteamGameId there breaks launcher
+ STEAM_SENSITIVE_UMU_IDS = {"umu-genshin", "umu-zenlesszonezero", "umu-nikke"}
+@@ -31,6 +41,12 @@ def apply_dwfixes(env: dict):
+         umu_id = "umu-zenlesszonezero"
+     elif exe == "Launcher.exe" and _is_gryphlink_launcher(exe_path):
+         umu_id = "umu-endfield"
++    elif (
++        _is_launched_by_steam(env)
++        and (non_steam_id := NON_STEAM_GAME_IDS.get(exe))
++    ):
++        env["NON_STEAM_GAME_ID"] = os.environ["NON_STEAM_GAME_ID"] = non_steam_id
++        return
+     else:
+         umu_id = UMU_IDS.get(exe)
+ 
+diff --git a/fix.py b/fix.py
+index df22d03..74a2fba 100644
+--- a/fix.py
++++ b/fix.py
+@@ -20,6 +20,8 @@ def get_game_id() -> str:
+     """Trys to return the game id from environment variables"""
+     if 'UMU_ID' in os.environ:
+         return os.environ['UMU_ID']
++    if 'NON_STEAM_GAME_ID' in os.environ:
++        return os.environ['NON_STEAM_GAME_ID']
+     if 'SteamAppId' in os.environ:
+         return os.environ['SteamAppId']
+     if 'SteamGameId' in os.environ:
+@@ -96,7 +98,9 @@ def get_store_name(store: str) -> Optional[str]:
+ def get_module_name(game_id: str, default: bool = False, local: bool = False) -> str:
+     """Creates the name of a gamefix module, which can be imported"""
+     store = 'umu'
+-    if game_id.isnumeric():
++    if os.environ.get('NON_STEAM_GAME_ID') == game_id:
++        store = 'nonsteam'
++    elif game_id.isnumeric():
+         store = 'steam'
+     elif os.environ.get('STORE'):
+         store = os.environ.get('STORE', '').lower()
+@@ -104,12 +108,13 @@ def get_module_name(game_id: str, default: bool = False, local: bool = False) ->
+     if store != 'steam':
+         log.info(f'Non-steam game {get_game_name()} ({game_id})')
+ 
+-        store_name = get_store_name(store)
+-        if store_name:
+-            log.info(f'{store_name} store specified, using {store_name} database')
+-        else:
+-            log.info('No store specified, using UMU database')
+-            store = 'umu'
++        if store != 'nonsteam':
++            store_name = get_store_name(store)
++            if store_name:
++                log.info(f'{store_name} store specified, using {store_name} database')
++            else:
++                log.info('No store specified, using UMU database')
++                store = 'umu'
+ 
+     return (f'protonfixes.gamefixes-{store}.' if not local else 'localfixes.') + (
+         game_id if not default else 'default'
+diff --git a/gamefixes-nonsteam/__init__.py b/gamefixes-nonsteam/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/gamefixes-nonsteam/nikke.py b/gamefixes-nonsteam/nikke.py
+new file mode 100644
+index 0000000..1a52dfb
+--- /dev/null
++++ b/gamefixes-nonsteam/nikke.py
+@@ -0,0 +1,13 @@
++"""Game fix for Goddess of Victory: NIKKE launched as a non-Steam game."""
++
++import os
++
++from protonfixes import util
++
++
++def main():
++    util.disable_nvapi()
++
++    for name in list(os.environ):
++        if name.startswith("Steam"):
++            util.del_environment(name)
+-- 
+2.56.0
+
