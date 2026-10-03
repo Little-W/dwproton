@@ -38,7 +38,6 @@ New environment variables
 - dwproton patches:
   - `PROTON_DXVK_GPLASYNC=1`: enables dxvk-gplasync
   - `PROTON_DXVK_LLASYNC=1`: enables both **gplasync** and **lowlatency** functionalities in DXVK
-  - `PROTON_USE_WINEALSA=1`: allows using winealsa, might fix audio crackling in games
 
 - Spritz patches:
   - `WINE_USE_TAKE_FOCUS=1`: enables a fix for games dropping inputs after alt-tab
@@ -71,13 +70,13 @@ You can also add your own Wine patches by adding them to the `patches/wine` fold
 Why another Proton fork?
 ------------
 
-`dwproton` exists mainly so we can test and ship our game fixes quickly, and so [I](https://dawn.wine/NelloKudo) have one place to merge fixes coming in from everyone in the Dawn Winery community.
+`dwproton` is built on top of [Proton-CachyOS](https://github.com/CachyOS/proton-cachyos) and [Proton-EM](https://github.com/Etaash-mathamsetty/Proton), both of which [I](https://dawn.wine/shxrrydw) work with. Its only purpose is to be a place where we can quickly ship and test fixes for anime games, and where fixes coming in from the Dawn Winery community can be merged in one spot.
 
-That said, our real goal isn't "yet another fork" for its own sake, it's getting games to run *everywhere*. That's why most of the games we target already work fine on upstream Wine, or get shipped to other Protons once we've confirmed the fixes don't regress anything else (see **proton-cachyos** and **proton-em**, both of which we work closely with and contribute to).
+It was never meant to be "yet another fork" for its own sake: the real goal is getting games to run *everywhere*. As of Wine 11.19, the vast majority of dwproton's compatibility patches have either been upstreamed or already ship in other Proton forks. The only exceptions are a few titles whose workarounds are still maintained here.
 
-Ideally, all of this work gets upstreamed. But upstreaming takes a lot more testing and polish than a quick fix does, and since everything we do is open-source, that path is always open.
+Because of that, there are periods where dwproton is mostly a rebase effort on top of newer sources rather than a home for new patches. That's a good thing: it means the work has landed where it belongs.
 
-At its core, `dwproton` is about making Linux gaming work well while staying on good terms with game developers, so the whole ecosystem benefits. For that reason, we **don't support and don't recommend external tools** that break a game's ToS.
+At its core, `dwproton` is about making Linux gaming work well while staying on good terms with game developers, so the whole ecosystem benefits. For that reason, we **don't support external tools** that break a game's ToS.
 
 Introduction
 ------------
