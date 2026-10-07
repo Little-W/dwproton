@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+runtime=/usr_opt/proton-dwproton-box86-11.0-14
+if [[ ! -x "$runtime/proton" ]]; then
+    printf 'dwproton Box86/Box64 runtime not installed at %s\n' "$runtime" >&2
+    exit 127
+fi
+
+# Let Box64/Box86 resolve the bundled x86 Wine libraries while continuing to
+# use the container's native ARM64 system libraries and Adreno Vulkan ICD.
+export BOX64_PATH="$runtime/files/bin${BOX64_PATH:+:$BOX64_PATH}"
+export BOX86_PATH="$runtime/files/bin${BOX86_PATH:+:$BOX86_PATH}"
+export BOX64_LD_LIBRARY_PATH="$runtime/files/lib/wine/x86_64-unix:/lib/x86_64-linux-gnu:/lib/aarch64-linux-gnu:/usr/local/lib/x86_64-linux-gnu:/usr/local/lib/aarch64-linux-gnu${BOX64_LD_LIBRARY_PATH:+:$BOX64_LD_LIBRARY_PATH}"
+export BOX86_LD_LIBRARY_PATH="$runtime/files/lib/wine/i386-unix:/lib/i386-linux-gnu:/lib/arm-linux-gnueabihf:/lib/aarch64-linux-gnu:/usr/local/lib/i386-linux-gnu:/usr/local/lib/arm-linux-gnueabihf${BOX86_LD_LIBRARY_PATH:+:$BOX86_LD_LIBRARY_PATH}"
+if [[ -n "${BOX64_EMULATED_LIBS:-}" ]]; then
+    export BOX64_EMULATED_LIBS="$BOX64_EMULATED_LIBS:libxkbregistry.so.0"
+else
+    export BOX64_EMULATED_LIBS=libxkbregistry.so.0
+fi
+export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/local/share/vulkan/icd.d/freedreno_icd.aarch64.json}"
+export PROTON_USE_ARM64=0
+export PROTON_DXVK_SAREK="${PROTON_DXVK_SAREK:-1}"
+export PROTON_FSR4_UPGRADE="${PROTON_FSR4_UPGRADE:-0}"
+export STEAM_COMPAT_DATA_PATH="${STEAM_COMPAT_DATA_PATH:-$HOME/.local/share/dwproton/compatdata/box86-android-11.0-14}"
+export STEAM_COMPAT_CLIENT_INSTALL_PATH="${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$HOME/.steam/steam}"
+
+if [[ $# -eq 0 || "$1" == "--help" || "$1" == "-h" ]]; then
+    printf 'Usage: proton-box86-android [Proton verb] <program.exe> [args...]\n'
+    printf '       proton-box86-android <program.exe> [args...]  (defaults to run)\n'
+    exit 0
+fi
+
+case "$1" in
+    run|waitforexitandrun|runinprefix|destroyprefix|getcompatpath|getnativepath)
+        exec python3 "$runtime/proton" "$@"
+        ;;
+    *)
+        exec python3 "$runtime/proton" run "$@"
+        ;;
+esac

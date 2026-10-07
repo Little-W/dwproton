@@ -1,0 +1,55 @@
+From: Codex <noreply@openai.com>
+Subject: server: Skip debug object tracking and memory poisoning on Box86 builds
+
+Wine's server normally tracks all allocated objects and fills allocated or
+freed memory with debug patterns. These diagnostic features add allocation
+bookkeeping and memory traffic. Keep object tracking available behind
+WINE_SERVER_DEBUG_OBJECTS for local debugging builds.
+
+--- a/server/mapping.c
++++ b/server/mapping.c
+@@ -1482,7 +1482,9 @@ const volatile void *alloc_shared_object(void)
+     SHARED_WRITE_BEGIN( &object->obj.shm, object_shm_t )
+     {
+         /* mark the object data as uninitialized */
++#ifdef WINE_SERVER_DEBUG_OBJECTS
+         mark_block_uninitialized( (void *)shared, shm_size );
++#endif
+         CONTAINING_RECORD( shared, shared_object_t, shm )->id = ++session.last_object_id;
+     }
+     SHARED_WRITE_END;
+@@ -1497,7 +1499,9 @@ void free_shared_object( const volatile void *object_shm )
+ 
+     SHARED_WRITE_BEGIN( &object->obj.shm, object_shm_t )
+     {
++#ifdef WINE_SERVER_DEBUG_OBJECTS
+         mark_block_noaccess( (void *)shared, shm_size );
++#endif
+         CONTAINING_RECORD( shared, shared_object_t, shm )->id = 0;
+     }
+     SHARED_WRITE_END;
+--- a/server/object.c
++++ b/server/object.c
+@@ -223,6 +223,11 @@
+ {
+     void *ptr = malloc( size );
+-    if (ptr) mark_block_uninitialized( ptr, size );
++    if (ptr)
++    {
++#ifdef WINE_SERVER_DEBUG_OBJECTS
++        mark_block_uninitialized( ptr, size );
++#endif
++    }
+     else set_error( STATUS_NO_MEMORY );
+     return ptr;
+ }
+--- a/server/object.h
++++ b/server/object.h
+@@ -27,4 +27,6 @@
+ #include "wine/list.h"
+ 
+-#define DEBUG_OBJECTS
++#ifdef WINE_SERVER_DEBUG_OBJECTS
++# define DEBUG_OBJECTS
++#endif
+ 

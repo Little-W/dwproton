@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+launcher="$script_dir/proton-box86-android"
+
+if [[ ! -x "$launcher" ]]; then
+    printf 'dwproton launcher not found or not executable: %s\n' "$launcher" >&2
+    exit 127
+fi
+
+# Proton defaults to the Vulkan-based DXVK / vkd3d-proton path. Remove inherited
+# WineD3D switches so this entry point reliably selects that default.
+unset PROTON_USE_WINED3D PROTON_USE_WINED3D11
+
+exec "$launcher" "$@"

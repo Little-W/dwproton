@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+runtime=/usr_opt/proton-dwproton-box86-wow64-11.0-14
+if [[ ! -x "$runtime/proton" ]]; then
+    printf 'DWProton WoW64 runtime not installed at %s\n' "$runtime" >&2
+    exit 127
+fi
+
+# WoW64 runs 32-bit PE apps through the x86_64 Wine Unix loader. Do not expose
+# Box86 or any i386 Unix libraries to this prefix.
+export BOX64_PATH="$runtime/files/bin${BOX64_PATH:+:$BOX64_PATH}"
+export BOX64_LD_LIBRARY_PATH="$runtime/files/lib/wine/x86_64-unix:$runtime/files/lib/x86_64-linux-gnu:/lib/x86_64-linux-gnu:/lib/aarch64-linux-gnu:/usr/local/lib/x86_64-linux-gnu:/usr/local/lib/aarch64-linux-gnu${BOX64_LD_LIBRARY_PATH:+:$BOX64_LD_LIBRARY_PATH}"
+unset BOX86_PATH BOX86_LD_LIBRARY_PATH
+export PROTON_USE_WOW64=1
+export PROTON_FSR4_UPGRADE="${PROTON_FSR4_UPGRADE:-0}"
+# Use one coherent native ARM64 GStreamer stack. With a wrapped native core,
+# bundled x86 plugins can require APIs/data symbols absent from Box64's wrappers.
+export PROTON_GST_PLUGIN_SYSTEM_PATH="${PROTON_GST_PLUGIN_SYSTEM_PATH:-/usr/local/lib/aarch64-linux-gnu/gstreamer-1.0}"
+export GST_PLUGIN_SCANNER_1_0="${GST_PLUGIN_SCANNER_1_0:-/usr/local/libexec/gstreamer-1.0/gst-plugin-scanner}"
+export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/local/share/vulkan/icd.d/freedreno_icd.aarch64.json}"
+export PROTON_USE_ARM64=0
+export STEAM_COMPAT_DATA_PATH="${STEAM_COMPAT_DATA_PATH:-$HOME/.local/share/dwproton/compatdata/box64-wow64-11.0-14}"
+export STEAM_COMPAT_CLIENT_INSTALL_PATH="${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$HOME/.steam/steam}"
+
+if [[ -z "${SteamGameId:-}" && -z "${SteamAppId:-}" && -z "${UMU_ID:-}" ]]; then
+    export UMU_ID=dwproton-box64-wow64
+fi
+if [[ -n "${UMU_ID:-}" ]]; then
+    export UMU_USE_STEAM="${UMU_USE_STEAM:-0}"
+fi
+# Proton otherwise silently disables WINEDEBUG when PROTON_LOG has no game ID.
+if [[ "${PROTON_LOG:-0}" != "0" && -n "${PROTON_LOG:-}" && -z "${SteamGameId:-}" ]]; then
+    export SteamGameId=0
+fi
+if [[ -z "${XDG_RUNTIME_DIR:-}" && -d "/run/user/$(id -u)" ]]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+fi
+
+if [[ $# -eq 0 || "$1" == "--help" || "$1" == "-h" ]]; then
+    printf 'Usage: proton-box64-wow64-android [Proton verb] <program.exe> [args...]\n'
+    printf '       proton-box64-wow64-android <program.exe> [args...]  (defaults to run)\n'
+    exit 0
+fi
+
+case "$1" in
+    run|waitforexitandrun|runinprefix|destroyprefix|getcompatpath|getnativepath)
+        exec python3 "$runtime/proton" "$@"
+        ;;
+    *)
+        exec python3 "$runtime/proton" run "$@"
+        ;;
+esac

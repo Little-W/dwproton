@@ -272,8 +272,17 @@ GSTREAMER_DEPENDS = gst_orc
 
 $(eval $(call rules-source,gstreamer,$(SRCDIR)/gstreamer/subprojects/gstreamer))
 $(eval $(call rules-meson,gstreamer,i386,unix))
+GSTREAMER_x86_64_MESON_ARGS := -Dtools=enabled
 $(eval $(call rules-meson,gstreamer,x86_64,unix))
 $(eval $(call rules-meson,gstreamer,aarch64,unix))
+
+# Keep the runtime plugin scanner in the redist. The GStreamer tools option is
+# otherwise disabled, which silently omits gst-plugin-scanner and makes
+# winegstreamer report installed decoders as missing on non-Steam hosts.
+$(OBJ)/.gstreamer-x86_64-post-build: $(OBJ)/.gstreamer-x86_64-build
+	mkdir -p $(DST_DIR)/libexec/gstreamer-1.0
+	install -m 0755 $(GSTREAMER_x86_64_DST)/libexec/gstreamer-1.0/gst-plugin-scanner $(DST_DIR)/libexec/gstreamer-1.0/gst-plugin-scanner
+	touch $@
 
 
 ##
@@ -1034,8 +1043,9 @@ $(eval $(call rules-autoconf,wine,aarch64,unix))
 
 $(WINE_SRC)/configure: $(WINE_ORIGIN)/aclocal.m4
 
-$(OBJ)/.wine-post-source: patches-source
-	$(foreach p,$(shell find $(PATCHES_SRC)/wine/ -name "*.patch" | sort),patch -d $(WINE_SRC) -Np1 -i $(p) &&) true
+WINE_PATCHES = $(shell find $(PATCHES_SRC)/wine/ -name "*.patch" | sort)
+$(OBJ)/.wine-post-source: patches-source $(WINE_PATCHES)
+	$(foreach p,$(WINE_PATCHES),patch --forward -d $(WINE_SRC) -Np1 -i $(p) &&) true
 	cd $(WINE_SRC) && XDG_CACHE_HOME=$(OBJ) dlls/winevulkan/make_vulkan -x vk.xml -X video.xml
 	-cd $(WINE_SRC) && tools/make_specfiles
 	touch $@
@@ -1044,9 +1054,18 @@ $(OBJ)/.wine-x86_64-post-build:
 	mkdir -p $(DST_DIR)/bin
 	$(call install-strip,$(WINE_x86_64_DST)/bin/wine,$(DST_DIR)/bin)
 	$(call install-strip,$(WINE_x86_64_DST)/bin/wineserver,$(DST_DIR)/bin)
+ifeq ($(ENABLE_WOW64),1)
+	rm -rf $(DST_DIR)/lib/wine/i386-unix $(DST_DIR)/lib/i386-linux-gnu
+	# Proton's preloader_exec still uses these paths for AMD64 child processes.
+	# Alias the x86_64 loaders; no i386 Unix runtime or ARMHF libraries are needed.
+	mkdir -p $(DST_DIR)/lib/wine/i386-unix
+	ln -s ../x86_64-unix/wine $(DST_DIR)/lib/wine/i386-unix/wine64
+	ln -s ../x86_64-unix/wine-preloader $(DST_DIR)/lib/wine/i386-unix/wine64-preloader
+else
 	mkdir -p $(DST_DIR)/lib/wine/i386-unix
 	$(call install-strip,$(WINE_x86_64_DST)/lib/wine/x86_64-unix/wine64,$(DST_DIR)/lib/wine/i386-unix)
 	$(call install-strip,$(WINE_x86_64_DST)/lib/wine/x86_64-unix/wine64-preloader,$(DST_DIR)/lib/wine/i386-unix)
+endif
 	cp -a $(WINE_x86_64_DST)/bin/msidb $(DST_DIR)/bin/
 
 	mkdir -p $(DST_DIR)/share
@@ -1891,7 +1910,11 @@ default_pfx: wine gst_good gst_bad gst_libav gst_plugins_rs lsteamclient steamex
 	rm -rf $(abspath $(DIST_PREFIX))
 	rm -rf $(abspath $(DIST_PREFIX_ARM64))
 ifneq ($(findstring x86_64,$(unix_ARCHS)),)
+ifeq ($(ENABLE_WOW64),1)
+	WINEARCH=wow64 python3 $(SRCDIR)/default_pfx.py $(abspath $(DIST_PREFIX)) $(abspath $(DST_DIR)) 0
+else
 	python3 $(SRCDIR)/default_pfx.py $(abspath $(DIST_PREFIX)) $(abspath $(DST_DIR)) 0
+endif
 endif
 ifneq ($(findstring aarch64,$(unix_ARCHS)),)
 	python3 $(SRCDIR)/default_pfx.py $(abspath $(DIST_PREFIX_ARM64)) $(abspath $(DST_DIR)) 1

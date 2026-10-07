@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+launcher="$script_dir/proton-box86-android"
+
+if [[ ! -x "$launcher" ]]; then
+    printf 'dwproton launcher not found or not executable: %s\n' "$launcher" >&2
+    exit 127
+fi
+
+# Use WineD3D's OpenGL renderer instead of DXVK for Direct3D 9/10/11.
+export PROTON_USE_WINED3D=1
+unset PROTON_USE_WINED3D11
+
+exec "$launcher" "$@"

@@ -1787,7 +1787,11 @@ class Session:
             dllpaths.append(os.environ["WINEDLLPATH"])
         self.env["WINEDLLPATH"] = ':'.join(dllpaths)
 
-        self.env["GST_PLUGIN_SYSTEM_PATH_1_0"] = ':'.join([lib + "/gstreamer-1.0" for lib in ld_library_path])
+        # Box64 can wrap a native ARM64 GStreamer core. Its plugin registry and
+        # scanner must then use ARM64 plugins rather than the bundled x86 DLLs.
+        self.env["GST_PLUGIN_SYSTEM_PATH_1_0"] = self.env.get(
+            "PROTON_GST_PLUGIN_SYSTEM_PATH",
+            ':'.join([lib + "/gstreamer-1.0" for lib in ld_library_path]))
         self.env["WINE_GST_REGISTRY_DIR"] = g_compatdata.path("gstreamer-1.0/")
 
         # libsoup/souphttpsrc need a gio tls backend (glib-networking) for https.

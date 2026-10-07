@@ -72,6 +72,18 @@ def setup_dll_symlinks(default_pfx_dir, dist_dir, arm64):
                 os.unlink(filename)
                 make_relative_symlink(target, filename)
 
+def seed_wow64_system_dlls(default_pfx_dir, dist_dir):
+    """Expose builtin PE modules while bootstrapping a prefix without i386 Unix libraries."""
+    for arch, windows_dir in (("x86_64", "system32"), ("i386", "syswow64")):
+        source_dir = os.path.join(dist_dir, "lib/wine", arch + "-windows")
+        target_dir = os.path.join(default_pfx_dir, "drive_c/windows", windows_dir)
+        os.makedirs(target_dir, exist_ok=True)
+        for name in os.listdir(source_dir):
+            source = os.path.join(source_dir, name)
+            target = os.path.join(target_dir, name)
+            if os.path.isfile(source) and file_is_wine_builtin_dll(source) and not os.path.lexists(target):
+                make_relative_symlink(source, target)
+
 KEY_RE = re.compile(r'\[(.+)\] ([0-9]+)')
 VALUE_RE = re.compile(r'"(.*)"="(.+)"')
 
@@ -126,19 +138,20 @@ def make_default_pfx(default_pfx_dir, dist_dir, arm64):
     local_env["LD_LIBRARY_PATH"] = ld_path
     local_env["WINEPREFIX"] = default_pfx_dir
     local_env["WINEDEBUG"] = "-all"
-    local_env["WINEDLLPATH"] = libdir + "vkd3d"
+    local_env["WINEDLLPATH"] = os.pathsep.join((libdir + "vkd3d", libdir + "wine"))
     local_env["WINEDLLOVERRIDES"] = "winex11.drv,winewayland.drv=d;winemenubuilder=d;"
     local_env["WINEESYNC"] = "0"
     local_env["WINEFSYNC"] = "0"
-    runtime_args = []
-
-
     bin_dir = os.path.join(dist_dir, 'bin-arm64' if arm64 else 'bin')
-    subprocess.run(runtime_args + ["/bin/bash", "-c",
-        os.path.join(bin_dir, 'wine') + " wineboot && " +
-        os.path.join(bin_dir, 'wineserver') + " -w"],
+    windows_arch = 'aarch64' if arm64 else 'x86_64'
+    if local_env.get("WINEARCH") == "wow64":
+        seed_wow64_system_dlls(default_pfx_dir, dist_dir)
 
-        env=local_env, check=True)
+    subprocess.run([
+        os.path.join(bin_dir, 'wine'),
+        os.path.join(dist_dir, 'lib/wine', windows_arch + '-windows', 'wineboot.exe'),
+    ], env=local_env, check=True)
+    subprocess.run([os.path.join(bin_dir, 'wineserver'), '-w'], env=local_env, check=True)
     setup_dll_symlinks(default_pfx_dir, dist_dir, arm64)
     fixup_drive_links(default_pfx_dir)
 
