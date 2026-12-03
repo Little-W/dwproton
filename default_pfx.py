@@ -143,6 +143,7 @@ def make_default_pfx(default_pfx_dir, dist_dir, arm64):
     local_env["WINEESYNC"] = "0"
     local_env["WINEFSYNC"] = "0"
     bin_dir = os.path.join(dist_dir, 'bin-arm64' if arm64 else 'bin')
+    local_env["WINESERVER"] = os.path.join(bin_dir, 'wineserver')
     windows_arch = 'aarch64' if arm64 else 'x86_64'
     if local_env.get("WINEARCH") == "wow64":
         seed_wow64_system_dlls(default_pfx_dir, dist_dir)

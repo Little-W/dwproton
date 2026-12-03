@@ -1786,6 +1786,7 @@ class Session:
         if "WINEDLLPATH" in os.environ:
             dllpaths.append(os.environ["WINEDLLPATH"])
         self.env["WINEDLLPATH"] = ':'.join(dllpaths)
+        self.env.setdefault("WINESERVER", g_proton.wineserver_bin)
 
         # Box64 can wrap a native ARM64 GStreamer core. Its plugin registry and
         # scanner must then use ARM64 plugins rather than the bundled x86 DLLs.
