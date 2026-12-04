@@ -1,0 +1,15 @@
+From: Codex <noreply@openai.com>
+Subject: ntoskrnl: Use the C wrapper for ARM64EC context retrieval
+
+The x86-64 assembly wrapper is selected for ARM64EC because Clang defines
+__x86_64__ for that target. The ARM64EC compiler cannot assemble the x86-64
+instructions in that wrapper, so use the existing C implementation there.
+
+--- a/dlls/ntoskrnl.exe/ntoskrnl.c
++++ b/dlls/ntoskrnl.exe/ntoskrnl.c
+@@ -2849 +2849 @@
+-#ifdef __x86_64__
++#if defined(__x86_64__) && !defined(__arm64ec__)
+ __ASM_GLOBAL_FUNC( PsGetContextThread,
+                    "subq $0x28,%rsp\n\t"
+                    __ASM_SEH(".seh_stackalloc 0x28\n\t")
