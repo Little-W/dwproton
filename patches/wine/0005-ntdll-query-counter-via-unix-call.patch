@@ -1,0 +1,120 @@
+Subject: [PATCH] ntdll: Use a Unix call for x86-64 RtlQueryPerformanceCounter.
+
+The interpolation and presentation threads frequently poll QPC. Take the
+same lightweight route as RtlGetSystemTimePrecise, keeping the clock,
+frequency and conversion in NtQueryPerformanceCounter. No calibration or
+per-process counter state is needed. Append the private entry so existing
+indices stay stable. Other PE architectures keep their existing route.
+
+Linux's raw monotonic clock conversion is integer-only. On x86-64, a
+round trip through two ldmxcsr instructions is particularly expensive
+when the caller has a sticky precision flag. Keep the standard Wine stack,
+dispatch mode, and register saves, but avoid changing the floating-point
+environment for this one helper. Check for changes before returning.
+The dispatcher recognizes the resolved function, not a table index.
+
+diff --git a/dlls/ntdll/unixlib.h b/dlls/ntdll/unixlib.h
+--- a/dlls/ntdll/unixlib.h
++++ b/dlls/ntdll/unixlib.h
+@@ -124,6 +124,7 @@
+     unix_steamclient_setup_trampolines,
+     unix_debugstr_pc,
+     unix_compat_wine_nt_to_unix_file_name,
++    unix_query_performance_counter,
+ };
+ 
+ extern unixlib_handle_t __wine_unixlib_handle;
+diff --git a/dlls/ntdll/unix/loader.c b/dlls/ntdll/unix/loader.c
+--- a/dlls/ntdll/unix/loader.c
++++ b/dlls/ntdll/unix/loader.c
+@@ -1309,6 +1309,19 @@
+     return __wine_dbg_strdup( buffer );
+ }
+ 
++NTSTATUS unixcall_query_performance_counter( void *args )
++{
++#if defined(__linux__) && defined(__x86_64__)
++    unsigned int csr = __builtin_ia32_stmxcsr();
++    NTSTATUS status = NtQueryPerformanceCounter( args, NULL );
++
++    if (__builtin_ia32_stmxcsr() != csr) __builtin_ia32_ldmxcsr( csr );
++    return status;
++#else
++    return NtQueryPerformanceCounter( args, NULL );
++#endif
++}
++
+ static const unixlib_entry_t unix_call_funcs[] =
+ {
+     load_so_dll,
+@@ -1325,6 +1338,7 @@
+     steamclient_setup_trampolines,
+     debugstr_pc,
+     unixcall_compat_wine_nt_to_unix_file_name,
++    unixcall_query_performance_counter,
+ };
+ 
+ 
+@@ -1424,6 +1438,7 @@
+     wow64_steamclient_setup_trampolines,
+     wow64_debugstr_pc,
+     wow64_compat_wine_nt_to_unix_file_name,
++    unixcall_query_performance_counter,
+ };
+ 
+ #endif  /* _WIN64 */
+diff --git a/dlls/ntdll/unix/signal_x86_64.c b/dlls/ntdll/unix/signal_x86_64.c
+--- a/dlls/ntdll/unix/signal_x86_64.c
++++ b/dlls/ntdll/unix/signal_x86_64.c
+@@ -3684,11 +3684,25 @@
+                    "movl $0x3000003,%eax\n\t"      /* _thread_set_tsd_base */
+                    "syscall\n\t"
+ #endif
++#ifdef __linux__
++                   /* The integer-only QPC helper preserves MXCSR itself. */
++                   "leaq unixcall_query_performance_counter(%rip),%rax\n\t"
++                   "cmpq %rax,(%r10,%rdx,8)\n\t"
++                   "jne 3f\n\t"
++                   "movq %r8,%rdi\n\t"
++                   "callq unixcall_query_performance_counter\n\t"
++                   "movq %rsp,%rcx\n\t"
++                   "jmp 4f\n\t"
++                   "3:\n\t"
++#endif
+                    "ldmxcsr 0x33c(%r13)\n\t"       /* amd64_thread_data()->mxcsr */
+                    "movq %r8,%rdi\n\t"             /* args */
+                    "callq *(%r10,%rdx,8)\n\t"
+                    "movq %rsp,%rcx\n\t"
+                    "ldmxcsr 0xd8(%rcx)\n\t"        /* frame->xsave.MxCsr */
++#ifdef __linux__
++                   "4:\n\t"
++#endif
+                    "movdqa 0x1c0(%rcx),%xmm6\n\t"
+                    "movdqa 0x1d0(%rcx),%xmm7\n\t"
+                    "movdqa 0x1e0(%rcx),%xmm8\n\t"
+diff --git a/dlls/ntdll/unix/unix_private.h b/dlls/ntdll/unix/unix_private.h
+--- a/dlls/ntdll/unix/unix_private.h
++++ b/dlls/ntdll/unix/unix_private.h
+@@ -406,6 +406,7 @@
+                                      NTSTATUS status, ULONG_PTR information, BOOL mark_pending );
+ extern struct cpu_topology_override *get_cpu_topology_override(void);
+ 
++extern NTSTATUS unixcall_query_performance_counter( void *args );
+ extern NTSTATUS unixcall_wine_dbg_write( void *args );
+ extern NTSTATUS unixcall_wine_server_call( void *args );
+ extern NTSTATUS unixcall_wine_server_fd_to_handle( void *args );
+diff --git a/dlls/ntdll/time.c b/dlls/ntdll/time.c
+--- a/dlls/ntdll/time.c
++++ b/dlls/ntdll/time.c
+@@ -382,7 +382,11 @@
+  */
+ BOOL WINAPI DECLSPEC_HOTPATCH RtlQueryPerformanceCounter( LARGE_INTEGER *counter )
+ {
++#if defined(__x86_64__) && !defined(__arm64ec__)
++    WINE_UNIX_CALL( unix_query_performance_counter, counter );
++#else
+     NtQueryPerformanceCounter( counter, NULL );
++#endif
+     return TRUE;
+ }
+ 

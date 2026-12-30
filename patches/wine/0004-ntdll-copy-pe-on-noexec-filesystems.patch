@@ -1,0 +1,41 @@
+From: Local tablet compatibility testing
+Subject: [PATCH] ntdll: use anonymous PE mappings on Linux noexec storage
+
+Android shared storage permits a private read/write mmap, but refuses a
+later mprotect(PROT_EXEC). Detect the mount flag before mapping the PE
+header and reuse Wine's removable-media read fallback for private sections.
+Ordinary data-file mappings and writable shared sections are unchanged.
+
+diff --git a/dlls/ntdll/unix/virtual.c b/dlls/ntdll/unix/virtual.c
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -36,6 +36,9 @@
+ #include <sys/types.h>
+ #include <sys/socket.h>
+ #include <sys/stat.h>
++#ifdef __linux__
++# include <sys/statvfs.h>
++#endif
+ #include <sys/mman.h>
+ #include <sys/ioctl.h>
+ #ifdef HAVE_SYS_SYSINFO_H
+@@ -2971,4 +2974,18 @@ static NTSTATUS map_pe_header( void *ptr, size_t size, size_t map_size, int fd, BOOL *removable )
+ {
++#ifdef __linux__
++    struct statvfs stfs;
++
++    /* A read/write file mapping can succeed on noexec storage, but adding
++     * execute permission to its PE sections later will fail. Use the existing
++     * anonymous/read fallback for the header and all private image sections.
++     * This does not change mappings of ordinary data files or shared sections.
++     */
++    if (!*removable && !fstatvfs( fd, &stfs ) && (stfs.f_flag & ST_NOEXEC))
++    {
++        TRACE( "noexec PE image, using anonymous mappings\n" );
++        *removable = TRUE;
++    }
++#endif
+     if (!size) return STATUS_INVALID_IMAGE_FORMAT;
+-
++
+     map_size &= ~host_page_mask;
