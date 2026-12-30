@@ -1,0 +1,24 @@
+Subject: [PATCH] server: Preserve an external priority boost when it cannot be restored.
+
+On Linux with restricted RLIMIT_NICE the server can lower a boosted
+thread's priority but cannot undo the change. Keep negative nice values
+assigned by the launcher in this case. Ordinary unboosted threads and
+servers with sufficient privileges keep the existing policy.
+
+diff --git a/server/thread.c b/server/thread.c
+--- a/server/thread.c
++++ b/server/thread.c
+@@ -271,7 +271,12 @@
+     int effective_priority = get_effective_thread_priority( thread );
+ 
+     /* HACK: If nice_limit > 0, still allow threads themselves to lower their priorities. */
+-    if (nice_limit > 0 && (thread->base_priority >= 0 || effective_priority > 8)) return;
++    if (nice_limit > 0)
++    {
++        if (thread->base_priority >= 0 || effective_priority > 8) return;
++        /* Do not discard an external boost we cannot restore. */
++        if (getpriority( PRIO_PROCESS, thread->unix_tid ) < 0) return;
++    }
+ 
+     /* FIXME: handle realtime priorities using SCHED_RR if possible */
+     if (effective_priority >= LOW_REALTIME_PRIORITY) effective_priority = LOW_REALTIME_PRIORITY - 1;
